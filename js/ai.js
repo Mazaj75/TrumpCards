@@ -41,7 +41,7 @@ function threat(me, foe) {
     case "Sean Combs (Diddy)": return 8;
     case "Katy Perry": return foe.power * 0.7;
     case "Jeffrey Epstein": return 10;
-    case "Bibi": return 15;
+    case "Bibi": return foe.name === "Omar" ? 120 : 15;
     case "Omar": return Math.max(0, foe.good - 50);
     default: return 0;
   }

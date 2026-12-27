@@ -313,6 +313,8 @@ export class Battle {
         if (attacker.power * 1.25 < defender.power) return kill("Kim launched an ICBM");
         if (this.round === 1) say(`Kim's missile stays home: needs an opponent over ${Math.trunc(attacker.power * 1.25)} power, ${defender.name} has ${defender.power}`);
         return 0;
+      case "Bibi":
+        return defender.name === "Omar" ? kill("Bibi found out who made this game") : 0;
       case "Omar": {
         const heal = Math.max(0, defender.good - 50);
         attacker.hp += heal;

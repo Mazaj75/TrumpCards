@@ -159,3 +159,16 @@ test("Bibi's knockout can be postponed", () => {
     assert.equal(bibi.hp > 0, result === null);
   }
 });
+
+test("Bibi defeats Omar instantly, but not other cards", () => {
+  const deal = (name) => dealCard(CARDS.find((c) => c.name === name), 0);
+  const fight = (name) => {
+    const foe = deal(name);
+    foe.hp = 9999;
+    const battle = new Battle(deal("Bibi"), foe, { first: 1 });
+    battle.startTurn();
+    return battle.attack();
+  };
+  assert.equal(fight("Omar"), 1);
+  assert.equal(fight("Pig"), null);
+});
