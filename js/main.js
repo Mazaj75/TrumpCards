@@ -78,7 +78,7 @@ function menu() {
 
   show("menu", "red",
     h("div.menu-main",
-      h("h1", "TRUMP", h("br"), "CARDS"),
+      h("h1", "TRUMP ", h("br"), "CARDS"),
       h("p.slogan", pickOne(SLOGANS)),
       h("div.menu-buttons",
         button("PLAY", setup, "main"), button("PLAY ONLINE", () => lobby(), "main blue"),
