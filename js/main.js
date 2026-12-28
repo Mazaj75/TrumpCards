@@ -549,12 +549,13 @@ async function fight(card1, card2) {
   }
 
   function animate(player) {
-    const { lastDamage: damage, lastHeal: heal } = battle;
+    const { lastDamage: damage, lastHeal: heal, lastAid: aid } = battle;
     const kill = damage >= 1000;
     const from = sides[player];
     const to = sides[other(player)];
     restart(from.card, player === 1 ? "lunge-right" : "lunge-left");
     if (heal) pop(from.spot, h("div.heal", { className: "heal" + (heal < 0 ? " hurt" : "") }, (heal > 0 ? "+" : "") + heal));
+    if (aid) pop(to.spot, h("div.heal", "+" + aid));
     if (damage > 0) {
       restart(to.card, "shake");
       pop(to.spot, h("img.slash", { src: `img/slash-${player}.webp`, alt: "", style: { "--size": Math.min(1.35, 0.75 + damage / 180) } }));

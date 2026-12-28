@@ -137,14 +137,20 @@ test("the files card is dealt with stats up to 5 higher or lower", () => {
   }
 });
 
-test("Omar heals the opponent's good-meter minus 50", () => {
-  const find = (name) => dealCard(CARDS.find((c) => c.name === name), 0);
-  for (const [name, heal] of [["Jablko", 50], ["Emanuel Macron", 10], ["Trump", 0]]) {
-    const omar = find("Omar");
-    const battle = new Battle(omar, find(name), { first: 1 });
+test("Omar heals the opponent's good-meter minus 50 before they attack", () => {
+  for (const [name, heal] of [["Rosa Parks", 45], ["Trump", 0]]) {
+    const find = (n) => dealCard(CARDS.find((c) => c.name === n), 0);
+    const [foe, omar] = [find(name), find("Omar")];
+    const battle = new Battle(foe, omar, { first: 1 });
     battle.startTurn();
     battle.attack();
-    assert.equal(omar.hp, 20 + heal, name);
+    assert.equal(battle.lastAid, heal, name);
+    assert.equal(omar.hp, 20 + heal - battle.lastDamage, name);
+    if (battle.checkWinner() !== null) continue;
+    const before = omar.hp;
+    battle.startTurn();
+    battle.attack(); // nothing on his own attack
+    assert.equal(omar.hp, before, name);
   }
 });
 

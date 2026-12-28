@@ -8,8 +8,8 @@ export const COST = { heal: 5, power: 8, weaken: 10, thorns: 10, rob: 15, block:
 export const REDACT = 0.5; // chance that the files black something out, rolled every turn
 const FILES = "Jeffrey Epstein";
 // Cards whose ability works while they attack or while they are attacked. The rest have nothing to redact.
-const NO_ATTACK_ABILITY = ["Rishi Sunak", "Chuck Norris", "Jablko", "Rey Koranteng", "Katy Perry", "Saddam Hussein"];
-const DEFENCE_ABILITY = ["Katy Perry", "Saddam Hussein", "Sean Combs (Diddy)", "Amelia Earhart"];
+const NO_ATTACK_ABILITY = ["Rishi Sunak", "Chuck Norris", "Jablko", "Rey Koranteng", "Katy Perry", "Saddam Hussein", "Omar"];
+const DEFENCE_ABILITY = ["Katy Perry", "Saddam Hussein", "Sean Combs (Diddy)", "Amelia Earhart", "Omar"];
 
 const MAX_ROUNDS = 60;
 const SECOND_PLAYER_MANA = 6;
@@ -53,6 +53,7 @@ export class Battle {
     this.log = [];        // what happened in the last turn
     this.lastDamage = 0;
     this.lastHeal = 0;
+    this.lastAid = 0;       // what the defender healed before the last attack
     this.startHp = [0, card1.hp, card2.hp];
     this.slamCooldown = [0, 0, 0];
     this.block = [false, false, false];
@@ -79,7 +80,7 @@ export class Battle {
   startTurn() {
     const player = this.turn;
     this.log = [];
-    this.lastDamage = this.lastHeal = 0;
+    this.lastDamage = this.lastHeal = this.lastAid = 0;
     if (this.round === OVERTIME && player === this.first) this.log.push("OVERTIME! From now on every hit is stronger");
     if (this.locked[player]) {
       this.locked[player] = false;
@@ -124,6 +125,7 @@ export class Battle {
     if (this.manaOn) attacker.mana += ATTACK_MANA;
     if (this.slamCooldown[player] > 0) this.slamCooldown[player]--;
 
+    this.foreignAid(attacker, defender);
     const before = attacker.hp;
     if (this.block[other(player)]) {
       this.block[other(player)] = false;
@@ -144,6 +146,14 @@ export class Battle {
       this.nextPlayer();
     }
     return winner;
+  }
+
+  // Omar is healed right before every attack against him
+  foreignAid(attacker, defender) {
+    if (defender.name !== "Omar" || !this.works(defender)) return;
+    this.lastAid = Math.max(0, attacker.good - 50);
+    defender.hp += this.lastAid;
+    if (this.lastAid) this.log.push(`Foreign aid from ${attacker.name}: Omar gains ${this.lastAid} HP`);
   }
 
   damage(attacker, defender, player) {
@@ -302,12 +312,6 @@ export class Battle {
         return 0;
       case "Bibi":
         return defender.name === "Omar" ? kill("Bibi found out who made this game") : 0;
-      case "Omar": {
-        const heal = Math.max(0, defender.good - 50);
-        attacker.hp += heal;
-        if (heal) say(`Foreign aid from ${defender.name}: Omar gains ${heal} HP`);
-        return 0;
-      }
       default:
         return 0;
     }
