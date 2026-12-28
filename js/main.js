@@ -76,7 +76,7 @@ function menu() {
   updateInstall();
   onInstallChange(updateInstall);
 
-  show("menu", "red",
+  show("menu", "duel",
     h("div.menu-main",
       h("h1", "TRUMP ", h("br"), "CARDS"),
       h("p.slogan", pickOne(SLOGANS)),

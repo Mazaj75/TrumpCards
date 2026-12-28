@@ -238,3 +238,4 @@ button.card { cursor: pointer; touch-action: manipulation; transition: transform
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) { .menu h1 { font-size: 58px; } .menu .fan { height: 20vh; min-height: 90px; } .menu .btn.main { min-height: 50px; } .fan .card { --w: min(20vh, 32vw); } }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) { .menu h1 { font-size: 13vh; } .menu h1 br { display: none; } .slogan { font-size: 17px; } .menu-buttons { gap: 8px; } .menu-buttons .main { grid-column: auto; } }
 .menu .news { position: relative; z-index: 2; }
+.menu h1, .slogan { text-shadow: 0 2px 5px #000a, 0 0 18px #0008; } /* the white line of the background runs behind them */
