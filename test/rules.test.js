@@ -145,7 +145,7 @@ test("Omar heals the opponent's good-meter minus 50 before they attack", () => {
     battle.startTurn();
     battle.attack();
     assert.equal(battle.lastAid, heal, name);
-    assert.equal(omar.hp, 20 + heal - battle.lastDamage, name);
+    assert.equal(omar.hp, 80 + heal - battle.lastDamage, name);
     if (battle.checkWinner() !== null) continue;
     const before = omar.hp;
     battle.startTurn();
@@ -165,4 +165,13 @@ test("Bibi defeats Omar instantly, but not other cards", () => {
   };
   assert.equal(fight("Omar"), 1);
   assert.equal(fight("Pig"), null);
+});
+
+test("Omar gets 100 HP for every fight he wins", () => {
+  const [omar, foe] = ["Omar", "Trump"].map((n) => dealCard(CARDS.find((c) => c.name === n), 0));
+  foe.hp = 1;
+  const battle = new Battle(omar, foe, { first: 1 });
+  battle.startTurn();
+  assert.equal(battle.attack(), 1);
+  assert.equal(omar.hp, 180);
 });

@@ -6,7 +6,7 @@ const BONUS = {
   "Katy Perry": 90, "Pope Francis": 90,
   "Akshata Murty": 40, "Emanuel Macron": 40, "Greta Thunberg": 40, "Karoline Leavitt": 40,
   "Pope Leo XIV": 30, "Luigi Mangione": 30, "Marie Curie": 30, "Trump": 30, "Andrew Tate": 30,
-  "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
+  "Omar": 40, "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
 };
 
 function expected(attacker, defender, overtime = 1) {
