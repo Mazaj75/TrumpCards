@@ -5,8 +5,8 @@ export const OVERTIME = 10; // from this round every hit gets stronger
 export const HEAL = 25;
 export const COST = { heal: 5, power: 8, weaken: 10, thorns: 10, rob: 15, block: 25, lock: 64, bank: 1 };
 
-// Foreign aid by the opponent's good-meter: about 20% of cards give nothing, 60% a little and 20% a lot
-export const foreignAidFrom = (good) => good >= GREAT ? 50 : good >= 2 ? 10 : 0;
+// Foreign aid by the opponent's good-meter: bad cards give nothing, decent ones a little and the best ones a lot
+export const foreignAidFrom = (good) => good >= GREAT ? 50 : good >= 10 ? 10 : 0;
 const GREAT = 90;
 const AID_POWER_HP = 100; // with at least this much HP, aid from the best cards also makes Omar stronger
 export const REDACT = 0.5; // chance that the files black something out, rolled every turn

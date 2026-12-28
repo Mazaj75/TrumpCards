@@ -137,9 +137,9 @@ test("the files card is dealt with stats up to 5 higher or lower", () => {
   }
 });
 
-test("Omar gets nothing, a little or a lot of foreign aid, about 20/60/20", () => {
+test("Omar gets nothing, a little or a lot of foreign aid", () => {
   const find = (n) => dealCard(CARDS.find((c) => c.name === n), 0);
-  for (const [name, heal] of [["Rosa Parks", 50], ["Joe Biden", 10], ["Vladimir Putin", 0]]) {
+  for (const [name, heal] of [["Rosa Parks", 50], ["Joe Biden", 10], ["Vladimir Putin", 0], ["Trump", 0]]) {
     const [foe, omar] = [find(name), find("Omar")];
     omar.hp = 40;
     const battle = new Battle(foe, omar, { first: 1 });
@@ -151,7 +151,7 @@ test("Omar gets nothing, a little or a lot of foreign aid, about 20/60/20", () =
   }
   const groups = { 0: 0, 10: 0, 50: 0 };
   for (const c of CARDS) if (c.name !== "Omar") groups[foreignAidFrom(c.good)]++;
-  assert.deepEqual(groups, { 0: 6, 10: 19, 50: 6 });
+  assert.deepEqual(groups, { 0: 12, 10: 13, 50: 6 });
 });
 
 test("aid from the best cards makes a healthy Omar stronger", () => {
