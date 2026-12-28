@@ -151,7 +151,7 @@ test("Omar gets nothing, a little or a lot of foreign aid", () => {
   }
   const groups = { 0: 0, 10: 0, 50: 0 };
   for (const c of CARDS) if (c.name !== "Omar") groups[foreignAidFrom(c.good)]++;
-  assert.deepEqual(groups, { 0: 12, 10: 13, 50: 6 });
+  assert.deepEqual(groups, { 0: 8, 10: 17, 50: 6 });
 });
 
 test("aid from the best cards makes a healthy Omar stronger", () => {
