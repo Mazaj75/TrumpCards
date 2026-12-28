@@ -176,12 +176,3 @@ test("Bibi defeats Omar instantly, but not other cards", () => {
   assert.equal(fight("Omar"), 1);
   assert.equal(fight("Pig"), null);
 });
-
-test("Omar gets 100 HP for every fight he wins", () => {
-  const [omar, foe] = ["Omar", "Trump"].map((n) => dealCard(CARDS.find((c) => c.name === n), 0));
-  foe.hp = 1;
-  const battle = new Battle(omar, foe, { first: 1 });
-  battle.startTurn();
-  assert.equal(battle.attack(), 1);
-  assert.equal(omar.hp, 120);
-});

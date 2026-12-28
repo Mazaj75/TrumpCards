@@ -5,7 +5,6 @@ export const OVERTIME = 10; // from this round every hit gets stronger
 export const HEAL = 25;
 export const COST = { heal: 5, power: 8, weaken: 10, thorns: 10, rob: 15, block: 25, lock: 64, bank: 1 };
 
-export const WIN_AID = 100; // HP that Omar gets for every fight he wins
 // Foreign aid by the opponent's good-meter: about 20% of cards give nothing, 60% a little and 20% a lot
 export const foreignAidFrom = (good) => good >= GREAT ? 50 : good >= 2 ? 10 : 0;
 const GREAT = 90;
@@ -147,10 +146,6 @@ export class Battle {
       const card = this.cards[winner];
       card.mana = Math.max(20, Math.trunc(card.mana / 2));
       card.hp = Math.max(card.hp, 1, Math.trunc(this.startHp[winner] / 4));
-      if (card.name === "Omar") {
-        card.hp += WIN_AID;
-        this.log.push(`Omar won, so more foreign aid arrives: +${WIN_AID} HP`);
-      }
     } else if (winner === null) {
       this.nextPlayer();
     }
