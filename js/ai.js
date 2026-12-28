@@ -1,12 +1,12 @@
 // The computer player. It only uses what a human can see too.
-import { canBodySlam, bodySlamDamage, other, HEAL } from "./battle.js";
+import { foreignAidFrom, canBodySlam, bodySlamDamage, other, HEAL } from "./battle.js";
 
 // How much stronger a card is than its numbers look
 const BONUS = {
   "Katy Perry": 90, "Pope Francis": 90,
   "Akshata Murty": 40, "Emanuel Macron": 40, "Greta Thunberg": 40, "Karoline Leavitt": 40,
   "Pope Leo XIV": 30, "Luigi Mangione": 30, "Marie Curie": 30, "Trump": 30, "Andrew Tate": 30,
-  "Omar": 40, "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
+  "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
 };
 
 function expected(attacker, defender, overtime = 1) {
@@ -42,7 +42,7 @@ function threat(me, foe) {
     case "Katy Perry": return foe.power * 0.7;
     case "Jeffrey Epstein": return 10;
     case "Bibi": return foe.name === "Omar" ? 120 : 0;
-    case "Omar": return Math.max(0, foe.good - 50);
+    case "Omar": return foreignAidFrom(foe.good);
     default: return 0;
   }
 }

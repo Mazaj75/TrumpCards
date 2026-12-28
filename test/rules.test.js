@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { CARDS } from "../js/cards.js";
-import { Battle, preFightBonus, other } from "../js/battle.js";
+import { Battle, preFightBonus, other, foreignAidFrom } from "../js/battle.js";
 import { Game, dealCard } from "../js/game.js";
 import { Computer } from "../js/ai.js";
 import { BUFFS } from "../js/buffs.js";
@@ -137,20 +137,30 @@ test("the files card is dealt with stats up to 5 higher or lower", () => {
   }
 });
 
-test("Omar heals the opponent's good-meter minus 50 before they attack", () => {
-  for (const [name, heal] of [["Rosa Parks", 45], ["Trump", 0]]) {
-    const find = (n) => dealCard(CARDS.find((c) => c.name === n), 0);
+test("Omar gets nothing, a little or a lot of foreign aid, about 20/60/20", () => {
+  const find = (n) => dealCard(CARDS.find((c) => c.name === n), 0);
+  for (const [name, heal] of [["Rosa Parks", 50], ["Joe Biden", 10], ["Vladimir Putin", 0]]) {
     const [foe, omar] = [find(name), find("Omar")];
+    omar.hp = 40;
     const battle = new Battle(foe, omar, { first: 1 });
     battle.startTurn();
     battle.attack();
     assert.equal(battle.lastAid, heal, name);
-    assert.equal(omar.hp, 80 + heal - battle.lastDamage, name);
-    if (battle.checkWinner() !== null) continue;
-    const before = omar.hp;
-    battle.startTurn();
-    battle.attack(); // nothing on his own attack
-    assert.equal(omar.hp, before, name);
+    assert.equal(omar.hp, 40 + heal - battle.lastDamage, name);
+    assert.equal(omar.power, 10, name); // too little HP to get stronger
+  }
+  const groups = { 0: 0, 10: 0, 50: 0 };
+  for (const c of CARDS) if (c.name !== "Omar") groups[foreignAidFrom(c.good)]++;
+  assert.deepEqual(groups, { 0: 6, 10: 19, 50: 6 });
+});
+
+test("aid from the best cards makes a healthy Omar stronger", () => {
+  for (const [name, power] of [["Rosa Parks", 20], ["Greta Thunberg", 10]]) {
+    const [foe, omar] = [name, "Omar"].map((n) => dealCard(CARDS.find((c) => c.name === n), 0));
+    omar.hp = 100;
+    const battle = new Battle(foe, omar, { first: 1 });
+    battle.foreignAid(foe, omar);
+    assert.equal(omar.power, power, name);
   }
 });
 
@@ -173,5 +183,5 @@ test("Omar gets 100 HP for every fight he wins", () => {
   const battle = new Battle(omar, foe, { first: 1 });
   battle.startTurn();
   assert.equal(battle.attack(), 1);
-  assert.equal(omar.hp, 180);
+  assert.equal(omar.hp, 120);
 });

@@ -6,6 +6,10 @@ export const HEAL = 25;
 export const COST = { heal: 5, power: 8, weaken: 10, thorns: 10, rob: 15, block: 25, lock: 64, bank: 1 };
 
 export const WIN_AID = 100; // HP that Omar gets for every fight he wins
+// Foreign aid by the opponent's good-meter: about 20% of cards give nothing, 60% a little and 20% a lot
+export const foreignAidFrom = (good) => good >= GREAT ? 50 : good >= 2 ? 10 : 0;
+const GREAT = 90;
+const AID_POWER_HP = 100; // with at least this much HP, aid from the best cards also makes Omar stronger
 export const REDACT = 0.5; // chance that the files black something out, rolled every turn
 const FILES = "Jeffrey Epstein";
 // Cards whose ability works while they attack or while they are attacked. The rest have nothing to redact.
@@ -156,9 +160,12 @@ export class Battle {
   // Omar is healed right before every attack against him
   foreignAid(attacker, defender) {
     if (defender.name !== "Omar" || !this.works(defender)) return;
-    this.lastAid = Math.max(0, attacker.good - 50);
+    this.lastAid = foreignAidFrom(attacker.good);
+    if (!this.lastAid) return;
     defender.hp += this.lastAid;
-    if (this.lastAid) this.log.push(`Foreign aid from ${attacker.name}: Omar gains ${this.lastAid} HP`);
+    const stronger = attacker.good >= GREAT && defender.hp >= AID_POWER_HP;
+    if (stronger) defender.power += 10;
+    this.log.push(`Foreign aid from ${attacker.name}: Omar gains ${this.lastAid} HP${stronger ? " and +10 damage" : ""}`);
   }
 
   damage(attacker, defender, player) {
