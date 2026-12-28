@@ -1,6 +1,6 @@
 # Trump Cards
 
-A satirical card game in the browser, for two players on one device or one player against the computer. It is a web version of the Unity game, with the same rules and cards plus a few cards the Unity game doesn't have. It installs on a phone like a normal app and works without internet.
+A satirical card game in the browser, for two players (on one device or online) or one player against the computer. It is a web version of the Unity game, with the same rules and cards plus a few cards the Unity game doesn't have. It installs on a phone like a normal app and works without internet.
 
 ## Play it on your computer
 
@@ -21,6 +21,10 @@ Every push to `main` runs the tests and then publishes the game there, which tak
 - **Android:** open the address in Chrome and tap **Install app** in the game's menu.
 - **iPhone:** open the address in Safari, tap Share, then **Add to Home Screen**.
 
+## Online games
+
+One player creates a game and sends the other the link or the 5 character code. There is no game server: the two browsers find each other through the free [PeerJS](https://peerjs.com) server and then talk directly. Both run the same game from the same random numbers and only send their choices, so both need the same version. That also means the game can't stop somebody who cheats with developer tools, so play with friends.
+
 ## Change it
 
 | What | Where |
@@ -30,6 +34,7 @@ Every push to `main` runs the tests and then publishes the game there, which tak
 | Buffs | `js/buffs.js` |
 | Game modes and score | `js/game.js` |
 | Computer player | `js/ai.js` |
+| Online connection | `js/net.js` |
 | Screens | `js/main.js`, `css/style.css` |
 | Fake news | `js/news.js` |
 

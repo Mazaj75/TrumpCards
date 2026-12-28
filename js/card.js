@@ -1,7 +1,7 @@
 // How a card looks, and the window that explains it.
 import { h, modal } from "./dom.js";
 import { describeBuff } from "./buffs.js";
-import { prefs } from "./prefs.js";
+import { manaOn } from "./prefs.js";
 
 const TAGS = [["chinese", "Chinese"], ["leader", "head of state"], ["ceo", "CEO"], ["employee", "employee"], ["woman", "woman"]];
 
@@ -56,7 +56,7 @@ export const cardBack = (player, i) => h("div.card.back", h("img", { src: `img/b
 
 export function showCard(card, player = 1, buttons) {
   const line = [["HP", Math.max(0, card.hp)], ["Damage", card.power], ["Weight", card.weight], ["Good-meter", card.good], ["Chaos", card.chaos], ["Clumsy", card.clumsy]];
-  if (prefs.mana && card.mana !== undefined) line.push(["Mana", card.mana]);
+  if (manaOn() && card.mana !== undefined) line.push(["Mana", card.mana]);
   const redacted = pickRedacted(card, line.map(([label]) => label));
   const has = (tag) => card[tag] || card.tags.includes(tag);
   const counts = [has("american") ? "American" : "non-American", ...TAGS.filter(([tag]) => has(tag)).map(([, text]) => text)];

@@ -101,7 +101,7 @@ button.card { cursor: pointer; touch-action: manipulation; transition: transform
 .slogan { font-size: 21px; }
 .menu-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .menu-buttons .main { grid-column: 1 / -1; }
-.menu-buttons .btn:nth-child(4)[hidden] + .btn { grid-column: 1 / -1; }
+.menu-buttons .btn:nth-child(5)[hidden] + .btn { grid-column: 1 / -1; }
 .runaway { transition: transform .18s; }
 .fan { position: relative; height: 30vh; min-height: 120px; flex: 0 1 auto; pointer-events: none; }
 .fan .card { --w: min(24vh, 38vw); position: absolute; top: 8%; left: calc(50% - var(--w) / 2); }
@@ -225,3 +225,11 @@ button.card { cursor: pointer; touch-action: manipulation; transition: transform
 .with-abilities > div { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; font-size: 18px; line-height: 1.2; }
 .buff-chance { width: min(100%, 420px); margin: 14px auto 0; }
 .redacted.number { display: inline-block; min-width: 1.7em; }
+
+/* ---- online */
+.online > .window, .online > .actions { width: min(100%, 640px); margin: 0 auto; }
+.online > .window { display: grid; gap: 10px; } .online .names { grid-template-columns: 1fr; }
+.join { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.join input { min-width: 0; height: 58px; border: 2px solid #d9cbb5; border-radius: 10px; background: #fff; text-align: center; text-transform: uppercase; font: 28px Anton, sans-serif; letter-spacing: .12em; }
+.code { font: 76px/1.15 Anton, sans-serif; letter-spacing: .1em; user-select: all; } .link { overflow-wrap: anywhere; user-select: all; }
+.net-status { position: fixed; z-index: 15; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 10px 18px; border-radius: 10px; background: var(--gold); color: var(--ink); text-align: center; box-shadow: 0 4px 18px #000a; }

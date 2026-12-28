@@ -22,14 +22,25 @@ export function save(changes) {
   try { localStorage.setItem("trumpcards", JSON.stringify(prefs)); } catch { /* plays fine without saving */ }
 }
 
+// The online game: { me, names, rules, net }, or null
+export const session = { online: null };
+
 export const activeCards = () => CARDS.filter((c) => !prefs.fired.includes(c.name));
-export const isComputer = (player) => player === 2 && prefs.opponent !== 0;
+export const isComputer = (player) => !session.online && player === 2 && prefs.opponent !== 0;
+export const isRemote = (player) => !!session.online && player !== session.online.me;
+export const manaOn = () => session.online?.rules ? session.online.rules.mana : prefs.mana;
 
 export function playerName(player) {
+  if (session.online) return session.online.names[player];
   if (isComputer(player)) return prefs.opponent === 1 ? "Easy PC" : "Hard PC";
   return prefs["name" + player].trim() || "Player " + player;
 }
 
 export function gameOptions() {
   return { mode: prefs.mode, hand: prefs.mode === "quick" ? prefs.quickHand : prefs.team, deck: prefs.deck, offer: prefs.offer, rerolls: prefs.rerolls };
+}
+
+// Everything that decides how a game is played. Online both players use the host's.
+export function ruleset() {
+  return { ...gameOptions(), mana: prefs.mana, fired: prefs.fired, buffs: prefs.buffsOn ? prefs.buffs : 0, buffsOff: prefs.buffsOff };
 }

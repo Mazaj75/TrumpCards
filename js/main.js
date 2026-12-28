@@ -9,7 +9,8 @@ import { cardEl, cardBack, updateCard, showCard } from "./card.js";
 import { newsTicker } from "./news.js";
 import { play, unlockSound } from "./sound.js";
 import { install, isInstalled, onInstallChange } from "./install.js";
-import { prefs, save, activeCards, isComputer, playerName, gameOptions } from "./prefs.js";
+import { prefs, save, session, ruleset, activeCards, isComputer, isRemote, manaOn, playerName, gameOptions } from "./prefs.js";
+import { Connection, seeded, cleanCode, cleanName } from "./net.js";
 
 const SLOGANS = [
   "Contains one pig.", "Nobody reads the rules. Beautiful rules.", "Banned in zero countries. So far.",
@@ -38,6 +39,7 @@ const app = $("#app");
 let game = null;
 let fightLog = [];   // [{ title, lines: [{ text, kind }] }]
 let notes = [];      // what happened before the next fight
+let rnd = Math.random; // online both devices use the same random numbers
 let screenId = 0;    // changes with every screen, so old timers and clicks can't touch a new one
 
 const upper = (player) => playerName(player).toUpperCase();
@@ -66,6 +68,7 @@ async function wait(ms, skip = () => false) {
 // ---------------------------------------------------------------- main menu
 
 function menu() {
+  leaveOnline();
   game = null;
   const cards = [...CARDS].sort(() => Math.random() - 0.5).slice(0, 3);
   const installButton = button("INSTALL APP", install, "blue");
@@ -78,7 +81,7 @@ function menu() {
       h("h1", "TRUMP", h("br"), "CARDS"),
       h("p.slogan", pickOne(SLOGANS)),
       h("div.menu-buttons",
-        button("PLAY", setup, "main"),
+        button("PLAY", setup, "main"), button("PLAY ONLINE", () => lobby(), "main blue"),
         button("HOW TO PLAY", rules, "dark"), button("SETTINGS", settings, "dark"),
         installButton, quitButton())),
     h("div.fan", { ariaHidden: "true" }, cardEl(cards[0], 1), cardEl(cards[1], 2), cardEl(cards[2], pickOne([1, 2]))),
@@ -192,7 +195,7 @@ function settings() {
   open("rules");
   modal("Settings", [segmented("Page", [["rules", "RULES"], ["cards", "CARDS"], ["buffs", "BUFFS"]], "rules", open), page], {
     wide: true,
-    onclose: () => { if ($(".setup")) setup(); }
+    onclose: () => { if ($(".setup")) setup(); if ($(".online")) lobby(); }
   });
 }
 
@@ -232,7 +235,10 @@ function setup() {
 }
 
 function startGame() {
-  game = new Game(gameOptions(), activeCards().map((c) => dealCard(c, prefs.buffsOn ? prefs.buffs : 0, Math.random, prefs.buffsOff)));
+  const rules = session.online ? session.online.rules : ruleset();
+  rnd = session.online ? seeded(rules.seed) : Math.random;
+  const cards = CARDS.filter((c) => !rules.fired.includes(c.name));
+  game = new Game(rules, cards.map((c) => dealCard(c, rules.buffs, rnd, rules.buffsOff)), rnd);
   fightLog = [];
   notes = [];
   nextStep();
@@ -244,9 +250,159 @@ async function nextStep() {
     const note = preFightBonus(game.hands[p]);
     if (note) notes.push(note);
   }
-  const card1 = await chooseFighter(1);
-  const card2 = await chooseFighter(2);
+  const [card1, card2] = await chooseFighters();
   fight(card1, card2);
+}
+
+// ---------------------------------------------------------------- online
+
+const SITE = location.origin + location.pathname;
+const send = (message) => session.online?.net.send(message);
+
+function leaveOnline() {
+  session.online?.net.leave();
+  session.online = null;
+  netStatus("");
+}
+
+function netStatus(text) {
+  $(".net-status")?.remove();
+  if (text) document.body.append(h("div.net-status", { role: "status" }, text));
+}
+
+const ENDED = {
+  nocode: ["No such game", "Check the code, or ask your friend for a new one. The game has to stay open on their screen."],
+  full: ["Too late", "Somebody else is already playing this game."],
+  version: ["Different versions", "One of you has an older version of the game. Both close it completely, open it again and try once more."],
+  failed: ["Can't connect", "Try again. If it keeps failing, one of you should switch between wifi and mobile data."],
+  lost: ["Connection lost", "The other player didn't come back."],
+  mismatch: ["Something went wrong", "The two games don't match anymore. Start a new one."]
+};
+
+function onlineEnded(reason) {
+  const { names, me } = session.online;
+  const [title, text] = ENDED[reason] || [`${names[other(me)]} left`, "That means you win. Many people are saying it."];
+  netStatus("");
+  if (game?.phase === "over") { // the result stays on the screen
+    modal(title, h("p.big", reason === "left" ? "No rematch, then." : text));
+    return;
+  }
+  const again = !game;
+  session.online.net.leave();
+  screenId++; // stops everything that still waits
+  modal(title, h("p.big", text), { onclose: () => { if (again) lobby(); else menu(); }, buttons: [button("OK", closeModal)] });
+}
+
+function mismatch() {
+  if (!session.online) return forever;
+  session.online.net.leave();
+  onlineEnded("mismatch");
+  return forever;
+}
+
+// Create a game or join one
+function lobby(code = "") {
+  leaveOnline();
+  game = null;
+  const about = h("p.about", describeMode());
+  const input = h("input", { type: "text", value: code, placeholder: "CODE", ariaLabel: "Code of the game", autocomplete: "off", spellcheck: false,
+    oninput: () => { input.value = cleanCode(input.value); },
+    onkeydown: (e) => { if (e.key === "Enter") join(input.value); } });
+  input.setAttribute("autocapitalize", "characters");
+  const create = h("section.window",
+    h("h2", "NEW GAME"),
+    segmented("Game mode", MODES, prefs.mode, (v) => { save({ mode: v }); about.textContent = describeMode(); }),
+    about, button("CREATE GAME", createGame, "main"));
+  const enter = h("section.window.p2", h("h2", "JOIN A FRIEND"), h("div.join", input, button("JOIN", () => join(input.value), "main blue")));
+
+  show("online", "duel",
+    h("h1.title", "PLAY ONLINE"),
+    h("section.window.names", h("label.p1", "YOU", h("input", {
+      type: "text", maxLength: 14, value: prefs.name1, placeholder: "Your name", autocomplete: "off", spellcheck: false,
+      oninput: (e) => save({ name1: e.target.value }) }))),
+    code ? [enter, create] : [create, enter],
+    h("div.actions", button("BACK", menu, "dark"), button("SETTINGS", settings, "dark")));
+}
+
+function connection(me) {
+  const names = [null, "Player 1", "Player 2"];
+  names[me] = cleanName(prefs.name1, "Player " + me);
+  const net = new Connection(names[me], {
+    ready: (name) => { names[other(me)] = cleanName(name, "Player " + other(me)); play("win"); newOnlineGame(); },
+    status: netStatus,
+    end: onlineEnded
+  });
+  session.online = { me, names, net, rules: null };
+  return net;
+}
+
+function waitingRoom(...content) {
+  return show("pass", "duel", h("section.window", content, h("div.actions", button("CANCEL", () => lobby(), "dark"))), newsTicker());
+}
+
+async function createGame() {
+  const net = connection(1);
+  waitingRoom(h("h2", "ONE MOMENT"), h("p.big", "Building the game. It's going to be huge."));
+  let code;
+  try { code = await net.host(); } catch { net.finish("failed"); return; }
+  if (net.closed || net.started) return;
+  const link = `${SITE}#join=${code}`;
+  const share = button("SEND LINK", async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: "Trump Cards", text: `Play Trump Cards with me. Code: ${code}`, url: link }); return; }
+      await navigator.clipboard.writeText(link);
+      share.textContent = "LINK COPIED";
+    } catch (e) {
+      if (e.name !== "AbortError") modal("The link", h("p.big.link", link));
+    }
+  }, "main");
+  waitingRoom(h("h2", "YOUR CODE"), h("p.code", code), share,
+    h("p.big", "Waiting for the other player..."), h("p.muted", "Come back here after you send it. The game starts on its own."));
+}
+
+async function join(text) {
+  const code = cleanCode(text);
+  if (code.length < 5) { modal("The code", h("p.big", "The code has 5 letters or numbers.")); return; }
+  const net = connection(2);
+  waitingRoom(h("h2", "CONNECTING"), h("p.code", code), h("p.big", "Calling the other player..."));
+  try { await net.join(code); } catch { net.finish("failed"); }
+}
+
+// The host sends the rules and the seed, the guest waits for them
+async function newOnlineGame() {
+  const online = session.online;
+  if (online.me === 1) {
+    online.rules = { ...ruleset(), seed: crypto.getRandomValues(new Uint32Array(1))[0] };
+    send({ start: online.rules });
+  } else {
+    const rules = checkRules((await online.net.next()).start);
+    if (!rules) { mismatch(); return; }
+    online.rules = rules;
+  }
+  if (session.online === online) startGame();
+}
+
+// Never trust what comes over the internet
+function checkRules(rules) {
+  if (!rules || !MODES.some(([m]) => m === rules.mode)) return null;
+  const number = (value) => Math.trunc(Number(value)) || 0;
+  const known = (list, all) => Array.isArray(list) ? all.map((x) => x.name).filter((name) => list.includes(name)) : [];
+  const fired = known(rules.fired, CARDS);
+  if (CARDS.length - fired.length < 2) return null;
+  return { mode: rules.mode, hand: number(rules.hand), deck: number(rules.deck), offer: number(rules.offer), rerolls: number(rules.rerolls),
+    buffs: number(rules.buffs), seed: number(rules.seed), mana: rules.mana === true, fired, buffsOff: known(rules.buffsOff, BUFFS) };
+}
+
+async function rematch(controls) {
+  const online = session.online;
+  if (!online || online.net.closed) { lobby(); return; }
+  controls.replaceChildren(h("p.big", `Waiting for ${playerName(other(online.me))}...`), button("MAIN MENU", menu, "dark"));
+  send({ again: true });
+  const answer = await online.net.next();
+  if (session.online !== online) return;
+  if (!answer.again) { mismatch(); return; }
+  game = null;
+  newOnlineGame();
 }
 
 // ---------------------------------------------------------------- picking cards
@@ -281,6 +437,7 @@ function chooser(cards, player, label, onchoose) {
 async function pickForHand() {
   const player = game.turn;
   const computer = isComputer(player);
+  const watching = computer || isRemote(player);
   const { mode, hand } = game.options;
   const subtitle = mode === "match" ? `Battle ${game.battle + 1} of ${game.battles}, score ${game.score[1]} : ${game.score[2]}. Cards you use now are gone for the next battle.`
     : mode === "free" ? "Every card is on offer." : "What you leave goes back in the deck.";
@@ -293,16 +450,69 @@ async function pickForHand() {
     const reroll = mode === "draft" && game.rerolls[player] > 0
       && button(`NEW CARDS (${game.rerolls[player]})`, () => resolve(null), "dark");
     show("pick", player === 1 ? "red" : "blue",
-      h("header.window.head", h("h2.p" + player, computer ? `${upper(player)} IS PICKING...` : `${upper(player)}, PICK ${game.left} MORE`), h("p", subtitle), quitGame()),
-      list, !computer && h("div.window.bar", info, h("div.actions", reroll, confirm)), squads);
+      h("header.window.head", h("h2.p" + player, watching ? `${upper(player)} IS PICKING...` : `${upper(player)}, PICK ${game.left} MORE`), h("p", subtitle), quitGame()),
+      list, !watching && h("div.window.bar", info, h("div.actions", reroll, confirm)), squads);
+    if (watching) list.inert = true;
+    if (isRemote(player)) {
+      session.online.net.next().then(({ pick }) => {
+        if (pick !== -1 && !game.offer[pick]) return mismatch();
+        resolve(pick === -1 ? null : game.offer[pick]);
+      });
+    }
     if (computer) {
-      list.inert = true;
       wait(prefs.fast ? 300 : 900).then(() => resolve(brain(player).pickForHand(game.offer)));
     }
   });
   play("card");
+  if (!watching) send({ pick: picked ? game.offer.indexOf(picked) : -1 });
   if (picked) game.pick(picked);
   else game.rerollOffer();
+}
+
+async function chooseFighters() {
+  if (!session.online) return [await chooseFighter(1), await chooseFighter(2)];
+  const { me } = session.online;
+  const foe = other(me);
+  const inOrder = (mine, theirs) => me === 1 ? [mine, theirs] : [theirs, mine];
+
+  // New hands come from the same pile, so while they are allowed player 1 has to go first
+  if (game.canRerollHand(1) || game.canRerollHand(2)) {
+    if (me === 1) {
+      const mine = await chooseFighter(1);
+      waitForFighter(mine);
+      return [mine, await remoteFighter(2)];
+    }
+    waitForFighter();
+    const theirs = await remoteFighter(1);
+    return [theirs, await chooseFighter(2)];
+  }
+  let done = false;
+  const theirs = remoteFighter(foe).then((card) => { done = true; return card; });
+  const mine = await chooseFighter(me);
+  await new Promise((r) => setTimeout(r)); // their choice may already be here
+  if (!done) waitForFighter(mine);
+  return inOrder(mine, await theirs);
+}
+
+async function remoteFighter(player) {
+  const hand = () => game.hands[player];
+  if (hand().length === 1) return hand()[0];
+  for (;;) {
+    const { fighter, reroll } = await session.online.net.next();
+    if (reroll) { game.rerollHand(player); continue; }
+    return hand()[fighter] || mismatch();
+  }
+}
+
+function waitForFighter(mine) {
+  const { me } = session.online;
+  show("pick", me === 1 ? "red" : "blue",
+    h("header.window.head", h("h2.p" + other(me), `${upper(other(me))} IS PICKING...`), h("p", mine ? `You are sending in ${mine.name}.` : "Then it's your turn. These are your cards."), quitGame()),
+    h("div.choices" + (game.hands[me].length > 6 ? ".many" : ""), { style: { "--count": game.hands[me].length } }, game.hands[me].map((c) => {
+      const el = cardEl(c, me, () => showCard(c, me));
+      if (c === mine) el.classList.add("selected");
+      return el;
+    })));
 }
 
 async function chooseFighter(player) {
@@ -311,7 +521,7 @@ async function chooseFighter(player) {
   const enemies = game.hands[foe];
   if (isComputer(player)) return brain(player).pickFighter(hand(), enemies);
   if (hand().length === 1) return hand()[0];
-  if (!isComputer(foe)) await passTheDevice(player);
+  if (!isComputer(foe) && !session.online) await passTheDevice(player);
 
   for (;;) {
     const card = await new Promise((resolve) => {
@@ -323,6 +533,7 @@ async function chooseFighter(player) {
         list, h("div.window.bar", info, h("div.actions", reroll, confirm)));
     });
     play("card");
+    send(card ? { fighter: hand().indexOf(card) } : { reroll: true });
     if (card) return card;
     game.rerollHand(player);
   }
@@ -353,7 +564,7 @@ function showLog() {
 async function fight(card1, card2) {
   const id = screenId + 1;
   const cards = [null, card1, card2];
-  const battle = new Battle(card1, card2, { mana: prefs.mana, first: game.first });
+  const battle = new Battle(card1, card2, { rnd, mana: manaOn(), first: game.first });
 
   fightLog.push({ title: `Fight ${fightLog.length + 1}: ${playerName(1)} - ${card1.name} (${card1.hp} HP) vs ${playerName(2)} - ${card2.name} (${card2.hp} HP)`, lines: [] });
   for (const c of [card1, card2]) if (c.buff) logLine(`${c.name} has ${describeBuff(c.buff)}`);
@@ -387,7 +598,7 @@ async function fight(card1, card2) {
     s.max = Math.max(s.max, cards[p].hp);
     updateCard(s.card);
     s.fill.style.width = 100 * Math.max(0, cards[p].hp) / s.max + "%";
-    s.mana.textContent = prefs.mana ? `MANA ${cards[p].mana}` : "";
+    s.mana.textContent = manaOn() ? `MANA ${cards[p].mana}` : "";
   });
   const heading = (t, player) => { title.replaceChildren(h("span", t)); title.className = "p" + player; };
   const say = (lines) => text.replaceChildren(...lines.map((l) => h("p", l)));
@@ -395,6 +606,7 @@ async function fight(card1, card2) {
 
   // Auto: a short pause. Manual: until NEXT is tapped.
   const pause = async () => {
+    if (session.online) return wait(prefs.fast ? 700 : 1700);
     if (!prefs.auto) {
       await new Promise((resolve) => {
         wake = () => { if (prefs.auto) resolve(); };
@@ -414,8 +626,18 @@ async function fight(card1, card2) {
 
   // Whoever attacks second may heal first
   const second = other(battle.first);
-  if (prefs.mana && !automatic(second)) {
-    await openingHeal();
+  if (manaOn() && isRemote(second)) {
+    say([`${playerName(second)} may heal before the fight...`]);
+    const heals = Math.trunc(Number((await session.online.net.next()).heals)) || 0;
+    if (id !== screenId) return;
+    let healed = 0;
+    for (; healed < heals && battle.canOpeningHeal(); healed++) battle.openingHeal();
+    if (healed) logLine(`${cards[second].name} buys +${healed * 25} HP before the fight`);
+    say([healed ? `${cards[second].name} heals ${healed * 25} HP before the fight` : `${playerName(second)} is ready`]);
+    refresh();
+    await pause();
+  } else if (manaOn() && !automatic(second)) {
+    send({ heals: await openingHeal() });
   } else {
     let healed = 0;
     while (brain(second).wantsOpeningHeal(battle)) { battle.openingHeal(); healed += 25; }
@@ -423,6 +645,7 @@ async function fight(card1, card2) {
       say([`${cards[second].name} heals ${healed} HP before the fight`]);
       logLine(`${cards[second].name} heals ${healed} HP before the fight`);
     }
+    if (manaOn()) send({ heals: healed / 25 });
     refresh();
     await pause();
   }
@@ -434,8 +657,16 @@ async function fight(card1, card2) {
     const plays = battle.startTurn();
     refresh();
     if (plays) {
-      if (automatic(player)) brain(player).shop(battle);
-      else if (prefs.mana) await shop(player);
+      const state = [round, ...[card1, card2].flatMap((c) => [c.hp, c.power, c.mana])].join();
+      if (isRemote(player)) {
+        if (manaOn() && !(await remoteTurn(player, state))) return mismatch();
+      } else {
+        const bought = recordPurchases();
+        if (automatic(player)) brain(player).shop(battle);
+        else if (manaOn()) await shop(player);
+        if (manaOn()) send({ bought, state });
+      }
+      if (id !== screenId) return;
       winner = battle.attack();
       animate(player);
     }
@@ -449,6 +680,33 @@ async function fight(card1, card2) {
     if (winner === null) await pause();
   }
   finish();
+
+  // Notes everything that is bought in this turn, so it can be sent
+  function recordPurchases() {
+    const bought = [];
+    delete battle.buy;
+    const buy = battle.buy.bind(battle);
+    battle.buy = (item, deposit) => {
+      const done = buy(item, deposit);
+      if (done) bought.push([item, deposit || 0]);
+      return done;
+    };
+    return bought;
+  }
+
+  // Repeats what the other player bought. False when the two games don't match.
+  async function remoteTurn(player, state) {
+    heading(`${upper(player)}'S TURN`, player);
+    say([...battle.log, "Thinking..."]);
+    const turn = await session.online.net.next();
+    if (id !== screenId) return forever;
+    if (turn.state !== state || !Array.isArray(turn.bought)) return false;
+    delete battle.buy;
+    return turn.bought.every((entry) => {
+      const [item, deposit] = Array.isArray(entry) ? entry : [];
+      return Object.hasOwn(COST, item) && battle.buy(item, Math.trunc(Number(deposit)) || 0);
+    });
+  }
 
   function finish() {
     const lost = game.finishFight(battle, winner);
@@ -487,19 +745,22 @@ async function fight(card1, card2) {
     play("win");
     heading(game.winner ? `${upper(game.winner)} WINS BIGLY` : "A DRAW! EVERYBODY LOSES!", game.winner || 1);
     say([...battle.log, ...lines]);
-    controls.replaceChildren(h("div.actions", button("MAIN MENU", menu, "dark"), button("PLAY AGAIN", setup, "main")));
+    controls.replaceChildren(h("div.actions", button("MAIN MENU", menu, "dark"),
+      session.online ? button("REMATCH", () => rematch(controls), "main") : button("PLAY AGAIN", setup, "main")));
   }
 
   function openingHeal() {
     return new Promise((resolve) => {
       const card = cards[second];
-      const done = () => { wake = () => {}; text.replaceChildren(); controls.replaceChildren(); resolve(); };
+      let heals = 0;
+      const done = () => { wake = () => {}; text.replaceChildren(); controls.replaceChildren(); resolve(heals); };
       wake = () => { if (prefs.auto) done(); };
       const draw = () => {
         heading(`${upper(second)}: ${card.mana} MANA`, second);
         say([`${playerName(battle.first)} attacks first, so you got 6 extra mana and may heal.`]);
         const heal = shopButton("Heal 25 HP", COST.heal, () => {
           battle.openingHeal();
+          heals++;
           logLine(`${card.name} buys +25 HP before the fight`);
           play("buy");
           refresh();
@@ -590,15 +851,25 @@ function pop(parent, el) {
 // ---------------------------------------------------------------- app things
 
 // The phone's back button closes a window, then asks before leaving a game
-history.replaceState("base", "");
+const invite = () => cleanCode((location.hash.match(/^#join=(\w+)$/) || ["", ""])[1]);
+const firstInvite = invite();
+history.replaceState("base", "", location.pathname);
 history.pushState("app", "");
 addEventListener("popstate", () => {
+  if (invite()) return; // an invite link was opened, see hashchange
   if (!closeModal()) {
     if ($(".menu")) { history.back(); return; }
     if (game && game.phase !== "over") $(".quit")?.click();
     if (!modalOpen()) menu();
   }
   history.pushState("app", "");
+});
+
+addEventListener("hashchange", () => {
+  const code = invite();
+  if (!code) return;
+  history.replaceState("app", "", location.pathname);
+  if (!game && !session.online) lobby(code);
 });
 
 addEventListener("pointerdown", unlockSound);
@@ -614,4 +885,5 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
 }
 
-menu();
+if (firstInvite) lobby(firstInvite);
+else menu();
