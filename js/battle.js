@@ -8,9 +8,8 @@ export const COST = { heal: 5, power: 8, weaken: 10, thorns: 10, rob: 15, block:
 export const REDACT = 0.5; // chance that the files black something out, rolled every turn
 const FILES = "Jeffrey Epstein";
 // Cards whose ability works while they attack or while they are attacked. The rest have nothing to redact.
-const NO_ATTACK_ABILITY = ["Rishi Sunak", "Chuck Norris", "Jablko", "Rey Koranteng", "Katy Perry", "Saddam Hussein", "Bibi"];
-const DEFENCE_ABILITY = ["Katy Perry", "Saddam Hussein", "Sean Combs (Diddy)", "Amelia Earhart", "Bibi"];
-const EXCUSES = ["for security reasons", "for diplomatic reasons", "until after the next election", "because the judge has a cold"];
+const NO_ATTACK_ABILITY = ["Rishi Sunak", "Chuck Norris", "Jablko", "Rey Koranteng", "Katy Perry", "Saddam Hussein"];
+const DEFENCE_ABILITY = ["Katy Perry", "Saddam Hussein", "Sean Combs (Diddy)", "Amelia Earhart"];
 
 const MAX_ROUNDS = 60;
 const SECOND_PLAYER_MANA = 6;
@@ -54,7 +53,6 @@ export class Battle {
     this.log = [];        // what happened in the last turn
     this.lastDamage = 0;
     this.lastHeal = 0;
-    this.postponed = 0;      // whose knockout was postponed in the last attack
     this.startHp = [0, card1.hp, card2.hp];
     this.slamCooldown = [0, 0, 0];
     this.block = [false, false, false];
@@ -81,7 +79,7 @@ export class Battle {
   startTurn() {
     const player = this.turn;
     this.log = [];
-    this.lastDamage = this.lastHeal = this.postponed = 0;
+    this.lastDamage = this.lastHeal = 0;
     if (this.round === OVERTIME && player === this.first) this.log.push("OVERTIME! From now on every hit is stronger");
     if (this.locked[player]) {
       this.locked[player] = false;
@@ -136,7 +134,6 @@ export class Battle {
     }
     this.lastHeal = attacker.hp - before;
     defender.hp -= this.lastDamage;
-    this.postpone();
 
     const winner = this.checkWinner();
     if (winner) {
@@ -147,16 +144,6 @@ export class Battle {
       this.nextPlayer();
     }
     return winner;
-  }
-
-  // Bibi's knockout has a 50% chance to be postponed
-  postpone() {
-    const player = [1, 2].find((p) => this.cards[p].name === "Bibi");
-    const card = this.cards[player];
-    if (!card || card.hp > 0 || !this.works(card) || !this.oneIn(2)) return;
-    card.hp = 1;
-    this.postponed = player;
-    this.log.push(`Bibi's knockout was postponed ${EXCUSES[Math.floor(this.rnd() * EXCUSES.length)]}`);
   }
 
   damage(attacker, defender, player) {

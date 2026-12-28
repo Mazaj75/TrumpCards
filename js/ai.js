@@ -6,7 +6,7 @@ const BONUS = {
   "Katy Perry": 90, "Pope Francis": 90,
   "Akshata Murty": 40, "Emanuel Macron": 40, "Greta Thunberg": 40, "Karoline Leavitt": 40,
   "Pope Leo XIV": 30, "Luigi Mangione": 30, "Marie Curie": 30, "Trump": 30, "Andrew Tate": 30,
-  "Bibi": 40, "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
+  "Bashar al-Assad": 25, "Xi Jinping": 25, "Kim Jong Un": 25
 };
 
 function expected(attacker, defender, overtime = 1) {
@@ -41,7 +41,7 @@ function threat(me, foe) {
     case "Sean Combs (Diddy)": return 8;
     case "Katy Perry": return foe.power * 0.7;
     case "Jeffrey Epstein": return 10;
-    case "Bibi": return foe.name === "Omar" ? 120 : 15;
+    case "Bibi": return foe.name === "Omar" ? 120 : 0;
     case "Omar": return Math.max(0, foe.good - 50);
     default: return 0;
   }

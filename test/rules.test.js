@@ -148,18 +148,6 @@ test("Omar heals the opponent's good-meter minus 50", () => {
   }
 });
 
-test("Bibi's knockout can be postponed", () => {
-  const find = (name) => dealCard(CARDS.find((c) => c.name === name), 0);
-  for (const [roll, result] of [[0, null], [0.99, 1]]) {
-    const bibi = find("Bibi");
-    bibi.hp = 5;
-    const battle = new Battle(find("Chuck Norris"), bibi, { first: 1, rnd: () => roll });
-    battle.startTurn();
-    assert.equal(battle.attack(), result);
-    assert.equal(bibi.hp > 0, result === null);
-  }
-});
-
 test("Bibi defeats Omar instantly, but not other cards", () => {
   const deal = (name) => dealCard(CARDS.find((c) => c.name === name), 0);
   const fight = (name) => {

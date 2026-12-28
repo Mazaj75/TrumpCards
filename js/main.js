@@ -551,7 +551,6 @@ async function fight(card1, card2) {
   function animate(player) {
     const { lastDamage: damage, lastHeal: heal } = battle;
     const kill = damage >= 1000;
-    const saved = battle.postponed === other(player);
     const from = sides[player];
     const to = sides[other(player)];
     restart(from.card, player === 1 ? "lunge-right" : "lunge-left");
@@ -562,7 +561,7 @@ async function fight(card1, card2) {
       if (damage >= 60) navigator.vibrate?.(60);
     }
     const level = damage <= 0 ? 0 : damage < 40 ? 1 : damage < 75 ? 2 : 3;
-    pop(to.spot, h("div.damage", h("b", saved ? "NOT YET" : kill ? "K.O." : damage <= 0 ? "0" : "-" + damage), pickOne(SHOUTS[level])));
+    pop(to.spot, h("div.damage", h("b", kill ? "K.O." : damage <= 0 ? "0" : "-" + damage), pickOne(SHOUTS[level])));
     play(damage <= 0 ? "miss" : damage < 60 ? "hit" : "bighit");
   }
 }
